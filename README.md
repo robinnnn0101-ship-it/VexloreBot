@@ -69,7 +69,8 @@ Core OG check stays free.
 | `/wallet <address>` | Solana wallet or `name.sol` / `name.sns` |
 | `/wallet bnb\|eth\|rh\|arc 0x…` | EVM wallet with chain hint |
 | `/wallet trx T…` | Tron wallet |
-| `/cluster <wallet>` | Funding cluster (last 30d SOL transfers) |
+| `/cluster <CA>` | Token clusters (same path groups already use) |
+| `/cluster wallet <address>` | Funding cluster (last 30d SOL transfers) |
 | `/history <dev wallet>` | Previous launches + rough outcome |
 
 ### Extra tools

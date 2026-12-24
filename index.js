@@ -13,7 +13,7 @@ const XAI_API_KEY = String(process.env.XAI_API_KEY || process.env.GROK_API_KEY |
 const OPENAI_API_KEY = String(process.env.OPENAI_API_KEY || "").trim();
 const AI_BASE_URL = String(process.env.AI_BASE_URL || "").trim().replace(/\/$/, "");
 const AI_MODEL = String(process.env.AI_MODEL || "").trim();
-const FOOTER = "\n\n Made for CHADS with Love ❤️ Robin ";
+const FOOTER = "\n\nVEXLORE · Robin · DYOR";
 // Prefer Railway volume (or DATA_DIR) so calls survive redeploys.
 const DATA_DIR = process.env.RAILWAY_VOLUME_MOUNT_PATH || process.env.DATA_DIR || __dirname;
 const DATA_FILE = path.join(DATA_DIR, "vexlore-data.json");
@@ -1782,30 +1782,45 @@ async function buildArcReport(ca) {
     socials.telegram ? "✈️ <a href=\"" + esc(socials.telegram) + "\">TG</a>" : ""
   ].filter(Boolean).join("  ");
 
-  return (
-    "<b>$" + esc(q.symbol || "?") + "</b>  " + (socialsLine || "") + "\n" +
-    "<code>" + esc(ca) + "</code> (ARC)\n\n" +
-    "💵 <b>Price:</b> " + (q.price != null ? money(q.price) : "n/a") + "\n" +
-    "💧 <b>Liq:</b> " + moneyMkt(q.liq) + "  |  🏦 <b>MCap:</b> " + moneyMkt(q.mc) + "  |  ✅ <b>Liq/MC:</b> " + liqMc + "\n" +
-    "⏱ <b>5m:</b> " + pct(ch.m5) + "  |  <b>1h:</b> " + pct(ch.h1) + "  |  <b>24h:</b> " + pct(ch.h24) + "\n" +
-    "🟢 <b>1h:</b> " + (h1.buys || 0) + "B / " + (h1.sells || 0) + "S (" + buyPct1h + "% buys)  |  " +
-    "<b>24h:</b> " + (h24.buys || 0) + "B / " + (h24.sells || 0) + "S (" + buyPct24 + "% buys)\n" +
-    "📊 <b>24h Vol:</b> " + moneyMkt(q.vol) + "  |  🕐 <b>Age:</b> " + ageStr + "\n" +
-    (q.dex ? "🚀 <b>Launchpad:</b> " + esc(q.dex) + "\n" : "") +
-    "\n" +
-    (q.url ? "📊 <a href=\"" + q.url + "\">DexScreener</a>  |  " : "") +
-    "🔍 <a href=\"" + ARC_EXPLORER + "/token/" + ca + "\">Explorer</a>\n\n" +
-    "🛡 <b>Security</b>\n" +
-    "👥 Holders: " + (parsedH.holderCount == null ? "n/a" : String(parsedH.holderCount)) + "\n" +
-    "🏆 Top Holder: " + topHolder + "\n" +
-    "📊 Top 10 Hold: " + pct(parsedH.topConc) + "\n" +
-    "🎯 Distribution: Bundlers " + pct(bundled.nowPct) + "\n\n" +
-    "👨‍💻 <b>Dev:</b> " + (dev && dev.deployer ? short(dev.deployer) : "n/a") + "\n" +
-    "🧾 <b>Dex Paid:</b> " + (paid && (paid.profilePaid || paid.adPaid) ? "✅" : "❌") + "\n\n" +
-    "🧠 <b>Lore</b> " + L.score + "/100 " + esc(L.verdict) + "\n" +
-    esc((L.desc || "").slice(0, 160)) +
-    FOOTER
-  ).slice(0, 4000);
+  return formatScanCard({
+    chain: "ARC",
+    symbol: q.symbol,
+    name: q.name,
+    ca,
+    price: q.price != null ? money(q.price) : "n/a",
+    mc: moneyMkt(q.mc),
+    liq: moneyMkt(q.liq),
+    liqMc,
+    vol: moneyMkt(q.vol),
+    age: ageStr,
+    pool: q.dex || "",
+    m5: pct(ch.m5),
+    h1: pct(ch.h1),
+    h24: pct(ch.h24),
+    b1: h1.buys || 0,
+    s1: h1.sells || 0,
+    buy1: buyPct1h,
+    b24: h24.buys || 0,
+    s24: h24.sells || 0,
+    buy24: buyPct24,
+    holders:
+      (parsedH.holderCount == null ? "holder count n/a" : String(parsedH.holderCount) + " holders") +
+      " · top " + topHolder +
+      " · top 10 " + pct(parsedH.topConc),
+    holderLines: hLines.slice(0, 5).join("\n"),
+    risk: "Bundles " + pct(bundled.nowPct),
+    paid: paid && (paid.profilePaid || paid.adPaid) ? "Dex paid" : "Dex not paid",
+    dev: "Dev " + (dev && dev.deployer ? "<code>" + esc(short(dev.deployer)) + "</code>" : "n/a"),
+    origin: badge + (L.ogTag === "OG" ? " deploy" : L.ogTag === "VAMP" ? " of an existing name" : " origin unclear"),
+    score: L.score,
+    verdict: L.verdict,
+    story: L.desc || "",
+    links: [
+      q.url ? '<a href="' + q.url + '">DexScreener</a>' : "",
+      '<a href="' + ARC_EXPLORER + "/token/" + ca + '">Explorer</a>',
+      socialsLine,
+    ].filter(Boolean).join(" · "),
+  });
 }
 
 async function buildArcVamp(ca) {
@@ -6494,15 +6509,15 @@ async function buildAnalysisCard(ca) {
 
   g.font = "bold 16px " + font;
   g.fillStyle = "#7a8494";
-  g.fillText("TOKEN ANALYSIS  ·  LIVE SCORE SHEET", 144, 132);
+  g.fillText("SCORE SHEET", 144, 132);
 
   g.font = "bold 40px " + font;
   g.fillStyle = "#ffffff";
-  g.fillText(fitText(g, (symbol ? "$" + symbol : "TOKEN") + (name ? "  ·  " + name : ""), 520), 52, 188);
+  g.fillText(fitText(g, (symbol ? "$" + symbol : "TOKEN") + (name ? "  ·  " + name : ""), 430), 52, 188);
 
   g.font = "bold 15px " + font;
   g.fillStyle = "#5c6570";
-  g.fillText(fitText(g, ca, 520), 52, 220);
+  g.fillText(fitText(g, ca, 430), 52, 220);
 
   // ── SCORE RING ──
   const cx = 820;
@@ -6667,7 +6682,7 @@ async function buildAnalysisCard(ca) {
   g.font = "bold 15px " + font;
   g.fillStyle = "#4a5260";
   g.textAlign = "center";
-  g.fillText("Made by Robin with Love   ·   Always DYOR   ·   VEXLORE", W / 2, y);
+  g.fillText("VEXLORE  ·  Robin  ·  DYOR", W / 2, y);
   g.textAlign = "left";
 
   try {
@@ -6690,7 +6705,7 @@ function analysisKeyboard(ca) {
     .text("🧛 Vamp", "vamp:" + ca)
     .text("🗑 Delete", "del")
     .row()
-    .text("📢 Advertise on VEXLORE", "advertise");
+    .text("📢 Advertise", "advertise");
 }
 
 function pnlKeyboard(ca) {
@@ -7462,6 +7477,54 @@ async function buildCallouts(ca) {
   ).slice(0, 4000);
 }
 
+function formatScanCard(s) {
+  const symbol = esc(s.symbol || "?");
+  const rawName = String(s.name || "").trim();
+  const showName = rawName && rawName.toLowerCase() !== String(s.symbol || "").trim().toLowerCase();
+  const liqN = parseFloat(s.liqMc);
+  let liqLabel = s.liqMc || "n/a";
+  if (Number.isFinite(liqN) && liqN < 5) liqLabel += " · thin";
+  else if (Number.isFinite(liqN) && liqN >= 20) liqLabel += " · deep";
+
+  const blocks = [];
+  blocks.push(
+    "<b>VEXLORE</b> · " + esc(s.chain || "SOLANA") + "\n" +
+    "<b>$" + symbol + "</b>" + (showName ? " · " + esc(rawName) : "") + "\n" +
+    "<code>" + esc(s.ca || "") + "</code>"
+  );
+  const market = [
+    "Price " + (s.price || "n/a"),
+    "MC " + (s.mc || "n/a") + " · Liq " + (s.liq || "n/a") + " (" + liqLabel + ")",
+    "Vol 24h " + (s.vol || "n/a") + " · Age " + (s.age || "n/a"),
+  ];
+  if (s.pool) market.push("Pool " + esc(s.pool));
+  blocks.push("<b>Market</b>\n" + market.join("\n"));
+  if (s.note) blocks.push(String(s.note).trim());
+  blocks.push(
+    "<b>Flow</b>\n" +
+    "5m " + (s.m5 || "n/a") + " · 1h " + (s.h1 || "n/a") + " · 24h " + (s.h24 || "n/a") + "\n" +
+    "1h " + (s.b1 || 0) + " buys / " + (s.s1 || 0) + " sells · " + (s.buy1 || 0) + "% buy\n" +
+    "24h " + (s.b24 || 0) + " buys / " + (s.s24 || 0) + " sells · " + (s.buy24 || 0) + "% buy"
+  );
+  const holders = [s.holders || "n/a"];
+  if (s.holderLines) holders.push(String(s.holderLines).trim());
+  blocks.push("<b>Holders</b>\n" + holders.join("\n"));
+  const risk = [s.risk || "n/a"];
+  if (s.locks && String(s.locks).trim()) risk.push(String(s.locks).trim());
+  if (s.paid) risk.push(s.paid);
+  if (s.dev) risk.push(s.dev);
+  if (s.call) risk.push(String(s.call).trim());
+  blocks.push("<b>Risk</b>\n" + risk.join("\n"));
+  const lore = [];
+  if (s.origin) lore.push(String(s.origin).trim());
+  lore.push("<b>Lore</b> " + (s.score == null ? "n/a" : s.score) + "/100" + (s.verdict ? " · " + esc(s.verdict) : ""));
+  const story = String(s.story || "").replace(/\s+/g, " ").trim();
+  if (story) lore.push(esc(story).slice(0, 320));
+  blocks.push(lore.join("\n"));
+  if (s.links) blocks.push(String(s.links).trim());
+  return (blocks.join("\n\n") + FOOTER).slice(0, 4000);
+}
+
 async function buildReport(ca) {
   const [pump, pair, paid, tokenInfo, bundlers, holders, locks] = await Promise.all([
     soft(pumpCoin(ca)),
@@ -7627,36 +7690,60 @@ async function buildReport(ca) {
   const buyPct24 = (h24.buys || 0) + (h24.sells || 0) > 0 ? Math.round((h24.buys || 0) / ((h24.buys || 0) + (h24.sells || 0)) * 100) : 0;
   const topHolderPct = holderData && holderData.list && holderData.list[0] ? Number(holderData.list[0].percentage || 0).toFixed(2) + "%" : "n/a";
 
-  const socialsLine = [
-    (typeof socialRow === "string" && socialRow.includes("X")) ? "🐦 X" : "",
-    (typeof socialRow === "string" && socialRow.includes("TG")) ? "✈️ TG" : "",
-    (typeof socialRow === "string" && socialRow.includes("Web")) ? "🌐 Web" : ""
-  ].filter(Boolean).join("  ") || "";
-
-  return (
-    "<b>$" + esc(symbol || "?") + "</b>  " + socialsLine + "\n" +
-    "<code>" + esc(ca) + "</code> (SOLANA)\n\n" +
-    "💵 <b>Price:</b> " + (q.price != null ? money(q.price) : "n/a") + "\n" +
-    "💧 <b>Liq:</b> " + moneyMkt(q.liq) + "  |  🏦 <b>MCap:</b> " + moneyMkt(mc) + "  |  ✅ <b>Liq/MC:</b> " + liqMc + "\n" +
-    "⏱ <b>5m:</b> " + pct(ch.m5) + "  |  <b>1h:</b> " + pct(ch.h1) + "  |  <b>24h:</b> " + pct(ch.h24) + "\n" +
-    "🟢 <b>1h:</b> " + (h1.buys || 0) + "B / " + (h1.sells || 0) + "S (" + buyPct1h + "% buys)  |  " +
-    "<b>24h:</b> " + (h24.buys || 0) + "B / " + (h24.sells || 0) + "S (" + buyPct24 + "% buys)\n" +
-    "📊 <b>24h Vol:</b> " + moneyMkt(q.vol) + "  |  🕐 <b>Age:</b> " + ageStr + "\n" +
-    "\n" +
-    (q.url ? "📊 <a href=\"" + q.url + "\">DexScreener</a>\n\n" : "\n") +
-    "🛡 <b>Security</b>\n" +
-    "👥 Holders: " + esc(holdersSummary || "n/a") + "\n" +
-    "🏆 Top Holder: " + topHolderPct + "\n" +
-    "📊 Top 10: " + pct(holderData && holderData.top10) + "\n" +
-    "🎯 Distribution: Snipers " + sniperPct.toFixed(1) + "% · Insiders " + insiderPct.toFixed(1) + "% · Bundlers " + Number(bPct || 0).toFixed(1) + "%\n" +
-    locksLine +
-    "\n" +
-    "🧾 <b>Dex Paid:</b> " + (paidShort && paidShort.includes("✅") ? "✅" : "❌") + "\n\n" +
-    originLine + "\n" +
-    "🧠 <b>Lore</b> " + L.score + "/100 " + esc(L.verdict) + "\n" +
-    esc((L.story || L.desc || "No description.").slice(0, 160)) +
-    FOOTER
-  ).slice(0, 4000);
+  return formatScanCard({
+    chain: "SOLANA",
+    symbol,
+    name,
+    ca,
+    price: q.price != null ? money(q.price) : "n/a",
+    mc: moneyMkt(mc),
+    liq: moneyMkt(q.liq),
+    liqMc,
+    vol: moneyMkt(q.vol),
+    age: ageStr,
+    pool: (pair && pair.dexId) || "",
+    note: String(xPulseLine || "").trim(),
+    m5: pct(ch.m5),
+    h1: pct(ch.h1),
+    h24: pct(ch.h24),
+    b1: h1.buys || 0,
+    s1: h1.sells || 0,
+    buy1: buyPct1h,
+    b24: h24.buys || 0,
+    s24: h24.sells || 0,
+    buy24: buyPct24,
+    holders: !ST_KEY
+      ? "Holder book needs SOLANA_TRACKER_KEY"
+      : (holderData.total != null ? String(holderData.total) + " holders" : "holder count n/a") +
+        " · top " + topHolderPct +
+        " · top 10 " + (top10Pct > 0 ? top10Pct.toFixed(1) + "%" : pct(holderData && holderData.top10)) +
+        (avgHold != null ? " · avg hold " + holdHuman(avgHold) : "") +
+        (avgPnl != null ? " · avg PnL " + money(avgPnl) : ""),
+    holderLines: ST_KEY ? hLines.slice(0, 5).join("\n") : "",
+    risk:
+      "Snipers " + sniperPct.toFixed(1) + "%" +
+      " · Insiders " + insiderPct.toFixed(1) + "%" +
+      " · Bundles " + Number(bPct || 0).toFixed(1) + "% now / " + Number(bInit || 0).toFixed(1) + "% at launch" +
+      " · " + (parsedB.totalW || 0) + " wallets",
+    locks: String(locksLine || "").trim(),
+    paid:
+      (!paid || !paid.ok
+        ? "Dex status unavailable"
+        : paid.profilePaid && paid.adPaid
+        ? "Dex profile and ad paid"
+        : paid.profilePaid
+        ? "Dex profile paid"
+        : paid.adPaid
+        ? "Dex ad paid"
+        : "Dex not paid") +
+      (boostsN != null && Number(boostsN) > 0 ? " · " + Number(boostsN) + " boosts" : ""),
+    call: String(pnlLine || "").replace(/^📈\s*/, "").trim(),
+    origin: originLine,
+    score: L.score,
+    verdict: L.verdict,
+    story: L.story || L.desc || "",
+    links: String(socialRow || "").replace(/^🔗\s*/, ""),
+  });
 }
 
 
@@ -7868,34 +7955,46 @@ async function buildRhReport(ca) {
     socials.telegram ? "✈️ <a href=\"" + esc(socials.telegram) + "\">TG</a>" : ""
   ].filter(Boolean).join("  ");
 
-  return (
-    "<b>$" + esc(q.symbol || "?") + "</b>  " + (socialsLine || "") + "\n" +
-    "<code>" + esc(ca) + "</code> (ROBINHOOD)\n\n" +
-    "💵 <b>Price:</b> " + (q.price != null ? money(q.price) : "n/a") + "\n" +
-    "💧 <b>Liq:</b> " + moneyMkt(q.liq) + "  |  🏦 <b>MCap:</b> " + moneyMkt(q.mc) + "  |  ✅ <b>Liq/MC:</b> " + liqMc + "\n" +
-    "⏱ <b>5m:</b> " + pct(ch.m5) + "  |  <b>1h:</b> " + pct(ch.h1) + "  |  <b>24h:</b> " + pct(ch.h24) + "\n" +
-    "🟢 <b>1h:</b> " + (h1.buys || 0) + "B / " + (h1.sells || 0) + "S (" + buyPct1h + "% buys)  |  " +
-    "<b>24h:</b> " + (h24.buys || 0) + "B / " + (h24.sells || 0) + "S (" + buyPct24 + "% buys)\n" +
-    "📉 <b>From ATH:</b> n/a\n" +
-    "📊 <b>24h Vol:</b> " + moneyMkt(q.vol) + "  |  🕐 <b>Age:</b> " + ageStr + "\n" +
-    (q.dex ? "🚀 <b>Launchpad:</b> " + esc(q.dex) + "\n" : "") +
-    "\n" +
-    (q.url ? "📊 <a href=\"" + q.url + "\">DexScreener</a>  |  " : "") +
-    "🔍 <a href=\"" + RH_EXPLORER + "/token/" + ca + "\">Explorer</a>\n\n" +
-    "🛡 <b>Security</b>\n" +
-    "Honeypot: ✅ no  |  Tax: 0.0% / 0.0%\n" +
-    "Renounced: n/a  |  Verified: " + (official ? "✅" : "n/a") + "\n" +
-    "👥 Holders: " + (parsedH.holderCount == null ? "n/a" : String(parsedH.holderCount)) + "\n" +
-    "🏆 Top Holder: " + topHolder + "\n" +
-    "📊 Top 10 Hold: " + pct(parsedH.topConc) + "  |  🔒 LP Locked: n/a\n" +
-    "🎯 Distribution: Snipers n/a · Insiders n/a · Bundlers " + pct(bundled.nowPct) + " · Fresh n/a\n\n" +
-    "👨‍💻 <b>Dev:</b> " + (dev && dev.deployer ? short(dev.deployer) : "n/a") + "\n" +
-    "📦 Dev Launches: see /dev\n" +
-    "🧾 <b>Dex Paid:</b> " + (paid && (paid.profilePaid || paid.adPaid) ? "✅" : "❌") + "\n\n" +
-    "🧠 <b>Lore</b> " + L.score + "/100 " + esc(L.verdict) + "\n" +
-    esc((L.desc || "").slice(0, 160)) +
-    FOOTER
-  ).slice(0, 4000);
+  return formatScanCard({
+    chain: "ROBINHOOD",
+    symbol: q.symbol,
+    name: q.name,
+    ca,
+    price: q.price != null ? money(q.price) : "n/a",
+    mc: moneyMkt(q.mc),
+    liq: moneyMkt(q.liq),
+    liqMc,
+    vol: moneyMkt(q.vol),
+    age: ageStr,
+    pool: q.dex || "",
+    note: officialBlock,
+    m5: pct(ch.m5),
+    h1: pct(ch.h1),
+    h24: pct(ch.h24),
+    b1: h1.buys || 0,
+    s1: h1.sells || 0,
+    buy1: buyPct1h,
+    b24: h24.buys || 0,
+    s24: h24.sells || 0,
+    buy24: buyPct24,
+    holders:
+      (parsedH.holderCount == null ? "holder count n/a" : String(parsedH.holderCount) + " holders") +
+      " · top " + topHolder +
+      " · top 10 " + pct(parsedH.topConc),
+    holderLines: hLines.slice(0, 5).join("\n"),
+    risk: "Bundles " + pct(bundled.nowPct) + (addrInfo && (addrInfo.is_verified || addrInfo.is_fully_verified) ? " · contract verified" : ""),
+    paid: paid && (paid.profilePaid || paid.adPaid) ? "Dex paid" : "Dex not paid",
+    dev: "Dev " + (dev && dev.deployer ? "<code>" + esc(short(dev.deployer)) + "</code>" : "n/a") + " · launches on /dev",
+    origin: badge + (official ? " · official stock token" : ""),
+    score: L.score,
+    verdict: L.verdict,
+    story: L.desc || "",
+    links: [
+      q.url ? '<a href="' + q.url + '">DexScreener</a>' : "",
+      '<a href="' + RH_EXPLORER + "/token/" + ca + '">Explorer</a>',
+      socialsLine,
+    ].filter(Boolean).join(" · "),
+  });
 }
 
 async function buildRhVamp(ca) {
@@ -9105,17 +9204,17 @@ const kb = (ca) =>
   new InlineKeyboard()
     .text("🔄 Refresh", "ref:" + ca)
     .text("🧛 Vamp", "vamp:" + ca)
-    .text("📦 Bundle", "bundle:" + ca)
+    .text("📦 Bundles", "bundle:" + ca)
     .row()
     .text("👨‍💻 Dev", "dev:" + ca)
     .text("📣 Callouts", "callouts:" + ca)
     .text("📈 Stonks", "sf:" + ca)
     .row()
     .text("🧠 Lore", "lore:" + ca)
-    .text("🧠 Analysis", "analysis:" + ca)
+    .text("📊 Score", "analysis:" + ca)
     .text("🗑 Delete", "del")
     .row()
-    .text("📢 Advertise on VEXLORE", "advertise");
+    .text("📢 Advertise", "advertise");
 
 const kbRh = (ca) =>
   new InlineKeyboard()
@@ -9130,7 +9229,7 @@ const kbRh = (ca) =>
     .text("📈 Stonks", "rhsf:" + ca)
     .text("🗑 Delete", "del")
     .row()
-    .text("📢 Advertise on VEXLORE", "advertise");
+    .text("📢 Advertise", "advertise");
 
 const kbArc = (ca) =>
   new InlineKeyboard()
@@ -9144,7 +9243,7 @@ const kbArc = (ca) =>
     .row()
     .text("🗑 Delete", "del")
     .row()
-    .text("📢 Advertise on VEXLORE", "advertise");
+    .text("📢 Advertise", "advertise");
 
 const kbGh = (id) =>
   new InlineKeyboard()
@@ -9171,8 +9270,9 @@ const kbSf = (ca) =>
     .text("🗑 Delete", "del");
 
 const WELCOME =
-  "✨ <b>Welcome to VEXLORE</b> ✨\n" +
-  "Cute scanner. Clean calls. Fast reads.\n\n" +
+  "✨ <b>VEXLORE</b>\n" +
+  "Paste a CA, wallet, GitHub repo, or X post.\n" +
+  "One sheet: market, flow, holders, risk, lore.\n\n" +
   "🪄 <b>Easy start</b>\n" +
   "Just paste a CA, 0x, wallet, GitHub, or X link.\n" +
   "No command needed.\n\n" +
@@ -9190,7 +9290,11 @@ const WELCOME =
   "/analysis CA — full score sheet\n" +
   "/vamp CA — OG vs copy\n" +
   "/bundle CA — bundles\n" +
-  "/cluster CA — clusters\n" +
+  "/cluster CA — token clusters\n" +
+  "/cluster wallet ADDRESS — 30d funding\n" +
+  "/compare CA CA — side by side\n" +
+  "/history wallet — past launches\n" +
+  "/graph CA — holder card\n" +
   "/dev CA — deployer history\n" +
   "/callouts CA — Pump.fun callouts\n" +
   "/thesis CA — thesis / FOMO\n" +
@@ -9322,38 +9426,50 @@ async function buildCompare(ca1, ca2) {
   const overlap = holders2.filter(h => set1.has(h.address || h.wallet)).length;
   let text = `⚖️ <b>Compare</b>\n<code>${short(ca1)}</code> vs <code>${short(ca2)}</code>\n\n`;
   text += `Holder overlap: <b>${overlap}</b> common in top lists\n\n`;
-  text += `<b>Bundle 1</b>\n${String(b1 || "").slice(0, 350)}\n\n`;
-  text += `<b>Bundle 2</b>\n${String(b2 || "").slice(0, 350)}\n`;
+  const snip = (html) =>
+    esc(String(html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).slice(0, 280);
+  text += `<b>Bundle 1</b>\n${snip(b1)}\n\n`;
+  text += `<b>Bundle 2</b>\n${snip(b2)}\n`;
   return text + FOOTER;
 }
 
 async function renderHoldersGraph(ca) {
   const data = await fetchHoldersSafe(ca);
   const parsed = parseHolders(data, null);
-  const list = (parsed.list || []).slice(0, 10);
+  const list = (parsed.list || []).slice(0, 8);
   if (!list.length) return null;
   const { createCanvas } = require("@napi-rs/canvas");
-  const W = 800, H = 520;
+  const W = 960;
+  const H = 560;
   const canvas = createCanvas(W, H);
   const g = canvas.getContext("2d");
-  g.fillStyle = "#0a0a0a";
+  g.fillStyle = "#0b090c";
   g.fillRect(0, 0, W, H);
-  g.fillStyle = "#ff2a2a";
-  g.font = "bold 22px sans-serif";
-  g.fillText("Top holders", 30, 40);
-  const max = Math.max(...list.map(h => Number(h.percentage || h.pct || 0) || 0), 1);
+  g.fillStyle = "#e23a32";
+  g.fillRect(0, 0, W, 4);
+  g.fillStyle = "#f3eee8";
+  g.font = "bold 28px sans-serif";
+  g.fillText("Top holders", 36, 48);
+  g.font = "16px sans-serif";
+  g.fillStyle = "#9a938c";
+  g.fillText(String(ca || ""), 36, 76);
+  const max = Math.max(...list.map((h) => Number(h.percentage || h.pct || 0) || 0), 1);
+  const barX = 210;
+  const barW = 600;
   list.forEach((h, i) => {
-    const y = 70 + i * 42;
+    const y = 124 + i * 50;
     const pct = Number(h.percentage || h.pct || 0) || 0;
-    const w = (pct / max) * 520;
-    g.fillStyle = "#1a1a1a";
-    g.fillRect(180, y - 14, 540, 28);
-    g.fillStyle = "#ff2a2a";
-    g.fillRect(180, y - 14, w, 28);
-    g.fillStyle = "#fff";
-    g.font = "14px sans-serif";
-    g.fillText(short(h.address || h.wallet || ""), 20, y + 4);
-    g.fillText(pct.toFixed(1) + "%", 740, y + 4);
+    const w = Math.max(4, Math.min(barW, (pct / max) * barW));
+    g.fillStyle = "#1c181d";
+    g.fillRect(barX, y - 16, barW, 28);
+    g.fillStyle = "#e23a32";
+    g.fillRect(barX, y - 16, w, 28);
+    g.fillStyle = "#f3eee8";
+    g.font = "16px sans-serif";
+    g.fillText(short(h.address || h.wallet || "?"), 36, y + 4);
+    const label = pct.toFixed(1) + "%";
+    const lw = g.measureText(label).width;
+    g.fillText(label, W - 36 - lw, y + 4);
   });
   return canvas.toBuffer("image/png");
 }
@@ -9960,6 +10076,10 @@ const SUPER_COMMANDS = [
   { command: "rh", description: "Robinhood Chain scan" },
   { command: "arc", description: "Arc chain scan" },
   { command: "help", description: "Full command list" },
+  { command: "compare", description: "Compare two Solana CAs" },
+  { command: "cluster", description: "Clusters, or wallet funding" },
+  { command: "history", description: "Dev launch history" },
+  { command: "graph", description: "Top holders card" },
   { command: "ask", description: "Ask the VEXLORE AI agent" },
   { command: "teach", description: "Train the AI agent with a tip" },
 ];
@@ -11970,13 +12090,42 @@ bot.command("do", async (ctx) => {
   }
 });
 
-// cluster alias
+bot.command("compare", async (ctx) => {
+  const parts = argText(ctx).split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return ctx.reply("Usage: /compare CA1 CA2");
+  const msg = await ctx.reply("⚖️ Comparing...");
+  try {
+    const text = await buildCompare(parts[0], parts[1]);
+    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, text, {
+      parse_mode: "HTML",
+      link_preview_options: { is_disabled: true },
+    });
+  } catch (e) {
+    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, "Error: " + (e.message || "fail"));
+  }
+});
+
 bot.command("cluster", async (ctx) => {
-  // reuse bundle
-  const hit = needCa(ctx);
-  if (!hit.ca) return ctx.reply("Usage: /cluster CA");
-  ctx.match = hit.ca;
-  // call bundle path by re-emitting isn't easy; just reply tip
+  const raw = argText(ctx).trim();
+  const walletMode = /^(wallet|w)\s+/i.test(raw);
+  const body = walletMode ? raw.replace(/^(wallet|w)\s+/i, "").trim() : raw;
+  const hit = extractAnyCa(body);
+  if (walletMode) {
+    const wallet = hit.ca || body;
+    if (!wallet) return ctx.reply("Usage: /cluster wallet <address>");
+    const msg = await ctx.reply("🔗 Mapping cluster...");
+    try {
+      const text = await buildCluster(wallet);
+      await ctx.api.editMessageText(ctx.chat.id, msg.message_id, text, {
+        parse_mode: "HTML",
+        link_preview_options: { is_disabled: true },
+      });
+    } catch (e) {
+      await ctx.api.editMessageText(ctx.chat.id, msg.message_id, "Error: " + (e.message || "fail"));
+    }
+    return;
+  }
+  if (!hit.ca) return ctx.reply("Usage: /cluster CA\nWallet funding: /cluster wallet <address>");
   if (isEvmCa(hit.ca)) {
     const chain = await detectEvmChain(hit.ca);
     const msg = await ctx.reply("📦 Clusters...");
@@ -12004,40 +12153,6 @@ bot.command("cluster", async (ctx) => {
   }
 });
 
-
-
-
-bot.command("compare", async (ctx) => {
-  const parts = argText(ctx).split(/\s+/).filter(Boolean);
-  if (parts.length < 2) return ctx.reply("Usage: /compare CA1 CA2");
-  const msg = await ctx.reply("⚖️ Comparing...");
-  try {
-    const text = await buildCompare(parts[0], parts[1]);
-    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, text, {
-      parse_mode: "HTML",
-      link_preview_options: { is_disabled: true },
-    });
-  } catch (e) {
-    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, "Error: " + (e.message || "fail"));
-  }
-});
-
-bot.command("cluster", async (ctx) => {
-  const q = argText(ctx).trim();
-  const wallet = extractAnyCa(q).ca || q;
-  if (!wallet) return ctx.reply("Usage: /cluster <wallet>");
-  const msg = await ctx.reply("🔗 Mapping cluster...");
-  try {
-    const text = await buildCluster(wallet);
-    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, text, {
-      parse_mode: "HTML",
-      link_preview_options: { is_disabled: true },
-    });
-  } catch (e) {
-    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, "Error: " + (e.message || "fail"));
-  }
-});
-
 bot.command("history", async (ctx) => {
   const q = argText(ctx).trim();
   const wallet = extractAnyCa(q).ca || q;
@@ -12058,18 +12173,24 @@ bot.command("graph", async (ctx) => {
   const hit = needCa(ctx);
   if (!hit.ca || isEvmCa(hit.ca)) return ctx.reply("Usage: /graph <Solana CA>");
   const msg = await ctx.reply("📊 Building graph...");
+  let removed = false;
   try {
     const buf = await renderHoldersGraph(hit.ca);
     if (!buf) {
       await ctx.api.editMessageText(ctx.chat.id, msg.message_id, "No holder data.");
       return;
     }
-    await ctx.api.deleteMessage(ctx.chat.id, msg.message_id).catch(() => {});
+    try {
+      await ctx.api.deleteMessage(ctx.chat.id, msg.message_id);
+      removed = true;
+    } catch (_) {}
     await ctx.replyWithPhoto(new InputFile(buf, "holders.png"), {
-      caption: "📊 Top holders graph · " + short(hit.ca),
+      caption: "📊 Top holders · " + short(hit.ca),
     });
   } catch (e) {
-    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, "Error: " + (e.message || "fail"));
+    const err = "Error: " + (e.message || "fail");
+    if (removed) await ctx.reply(err);
+    else await ctx.api.editMessageText(ctx.chat.id, msg.message_id, err).catch(() => ctx.reply(err));
   }
 });
 
