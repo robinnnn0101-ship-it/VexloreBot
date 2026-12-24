@@ -9190,7 +9190,11 @@ const WELCOME =
   "/analysis CA — full score sheet\n" +
   "/vamp CA — OG vs copy\n" +
   "/bundle CA — bundles\n" +
-  "/cluster CA — clusters\n" +
+  "/cluster CA — token clusters\n" +
+  "/cluster wallet ADDRESS — 30d funding\n" +
+  "/compare CA CA — side by side\n" +
+  "/history wallet — past launches\n" +
+  "/graph CA — holder card\n" +
   "/dev CA — deployer history\n" +
   "/callouts CA — Pump.fun callouts\n" +
   "/thesis CA — thesis / FOMO\n" +
@@ -9322,38 +9326,50 @@ async function buildCompare(ca1, ca2) {
   const overlap = holders2.filter(h => set1.has(h.address || h.wallet)).length;
   let text = `⚖️ <b>Compare</b>\n<code>${short(ca1)}</code> vs <code>${short(ca2)}</code>\n\n`;
   text += `Holder overlap: <b>${overlap}</b> common in top lists\n\n`;
-  text += `<b>Bundle 1</b>\n${String(b1 || "").slice(0, 350)}\n\n`;
-  text += `<b>Bundle 2</b>\n${String(b2 || "").slice(0, 350)}\n`;
+  const snip = (html) =>
+    esc(String(html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).slice(0, 280);
+  text += `<b>Bundle 1</b>\n${snip(b1)}\n\n`;
+  text += `<b>Bundle 2</b>\n${snip(b2)}\n`;
   return text + FOOTER;
 }
 
 async function renderHoldersGraph(ca) {
   const data = await fetchHoldersSafe(ca);
   const parsed = parseHolders(data, null);
-  const list = (parsed.list || []).slice(0, 10);
+  const list = (parsed.list || []).slice(0, 8);
   if (!list.length) return null;
   const { createCanvas } = require("@napi-rs/canvas");
-  const W = 800, H = 520;
+  const W = 960;
+  const H = 560;
   const canvas = createCanvas(W, H);
   const g = canvas.getContext("2d");
-  g.fillStyle = "#0a0a0a";
+  g.fillStyle = "#0b090c";
   g.fillRect(0, 0, W, H);
-  g.fillStyle = "#ff2a2a";
-  g.font = "bold 22px sans-serif";
-  g.fillText("Top holders", 30, 40);
-  const max = Math.max(...list.map(h => Number(h.percentage || h.pct || 0) || 0), 1);
+  g.fillStyle = "#e23a32";
+  g.fillRect(0, 0, W, 4);
+  g.fillStyle = "#f3eee8";
+  g.font = "bold 28px sans-serif";
+  g.fillText("Top holders", 36, 48);
+  g.font = "16px sans-serif";
+  g.fillStyle = "#9a938c";
+  g.fillText(String(ca || ""), 36, 76);
+  const max = Math.max(...list.map((h) => Number(h.percentage || h.pct || 0) || 0), 1);
+  const barX = 210;
+  const barW = 600;
   list.forEach((h, i) => {
-    const y = 70 + i * 42;
+    const y = 124 + i * 50;
     const pct = Number(h.percentage || h.pct || 0) || 0;
-    const w = (pct / max) * 520;
-    g.fillStyle = "#1a1a1a";
-    g.fillRect(180, y - 14, 540, 28);
-    g.fillStyle = "#ff2a2a";
-    g.fillRect(180, y - 14, w, 28);
-    g.fillStyle = "#fff";
-    g.font = "14px sans-serif";
-    g.fillText(short(h.address || h.wallet || ""), 20, y + 4);
-    g.fillText(pct.toFixed(1) + "%", 740, y + 4);
+    const w = Math.max(4, Math.min(barW, (pct / max) * barW));
+    g.fillStyle = "#1c181d";
+    g.fillRect(barX, y - 16, barW, 28);
+    g.fillStyle = "#e23a32";
+    g.fillRect(barX, y - 16, w, 28);
+    g.fillStyle = "#f3eee8";
+    g.font = "16px sans-serif";
+    g.fillText(short(h.address || h.wallet || "?"), 36, y + 4);
+    const label = pct.toFixed(1) + "%";
+    const lw = g.measureText(label).width;
+    g.fillText(label, W - 36 - lw, y + 4);
   });
   return canvas.toBuffer("image/png");
 }
@@ -9960,6 +9976,10 @@ const SUPER_COMMANDS = [
   { command: "rh", description: "Robinhood Chain scan" },
   { command: "arc", description: "Arc chain scan" },
   { command: "help", description: "Full command list" },
+  { command: "compare", description: "Compare two Solana CAs" },
+  { command: "cluster", description: "Clusters, or wallet funding" },
+  { command: "history", description: "Dev launch history" },
+  { command: "graph", description: "Top holders card" },
   { command: "ask", description: "Ask the VEXLORE AI agent" },
   { command: "teach", description: "Train the AI agent with a tip" },
 ];
@@ -11970,13 +11990,42 @@ bot.command("do", async (ctx) => {
   }
 });
 
-// cluster alias
+bot.command("compare", async (ctx) => {
+  const parts = argText(ctx).split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return ctx.reply("Usage: /compare CA1 CA2");
+  const msg = await ctx.reply("⚖️ Comparing...");
+  try {
+    const text = await buildCompare(parts[0], parts[1]);
+    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, text, {
+      parse_mode: "HTML",
+      link_preview_options: { is_disabled: true },
+    });
+  } catch (e) {
+    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, "Error: " + (e.message || "fail"));
+  }
+});
+
 bot.command("cluster", async (ctx) => {
-  // reuse bundle
-  const hit = needCa(ctx);
-  if (!hit.ca) return ctx.reply("Usage: /cluster CA");
-  ctx.match = hit.ca;
-  // call bundle path by re-emitting isn't easy; just reply tip
+  const raw = argText(ctx).trim();
+  const walletMode = /^(wallet|w)\s+/i.test(raw);
+  const body = walletMode ? raw.replace(/^(wallet|w)\s+/i, "").trim() : raw;
+  const hit = extractAnyCa(body);
+  if (walletMode) {
+    const wallet = hit.ca || body;
+    if (!wallet) return ctx.reply("Usage: /cluster wallet <address>");
+    const msg = await ctx.reply("🔗 Mapping cluster...");
+    try {
+      const text = await buildCluster(wallet);
+      await ctx.api.editMessageText(ctx.chat.id, msg.message_id, text, {
+        parse_mode: "HTML",
+        link_preview_options: { is_disabled: true },
+      });
+    } catch (e) {
+      await ctx.api.editMessageText(ctx.chat.id, msg.message_id, "Error: " + (e.message || "fail"));
+    }
+    return;
+  }
+  if (!hit.ca) return ctx.reply("Usage: /cluster CA\nWallet funding: /cluster wallet <address>");
   if (isEvmCa(hit.ca)) {
     const chain = await detectEvmChain(hit.ca);
     const msg = await ctx.reply("📦 Clusters...");
@@ -12004,40 +12053,6 @@ bot.command("cluster", async (ctx) => {
   }
 });
 
-
-
-
-bot.command("compare", async (ctx) => {
-  const parts = argText(ctx).split(/\s+/).filter(Boolean);
-  if (parts.length < 2) return ctx.reply("Usage: /compare CA1 CA2");
-  const msg = await ctx.reply("⚖️ Comparing...");
-  try {
-    const text = await buildCompare(parts[0], parts[1]);
-    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, text, {
-      parse_mode: "HTML",
-      link_preview_options: { is_disabled: true },
-    });
-  } catch (e) {
-    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, "Error: " + (e.message || "fail"));
-  }
-});
-
-bot.command("cluster", async (ctx) => {
-  const q = argText(ctx).trim();
-  const wallet = extractAnyCa(q).ca || q;
-  if (!wallet) return ctx.reply("Usage: /cluster <wallet>");
-  const msg = await ctx.reply("🔗 Mapping cluster...");
-  try {
-    const text = await buildCluster(wallet);
-    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, text, {
-      parse_mode: "HTML",
-      link_preview_options: { is_disabled: true },
-    });
-  } catch (e) {
-    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, "Error: " + (e.message || "fail"));
-  }
-});
-
 bot.command("history", async (ctx) => {
   const q = argText(ctx).trim();
   const wallet = extractAnyCa(q).ca || q;
@@ -12058,18 +12073,24 @@ bot.command("graph", async (ctx) => {
   const hit = needCa(ctx);
   if (!hit.ca || isEvmCa(hit.ca)) return ctx.reply("Usage: /graph <Solana CA>");
   const msg = await ctx.reply("📊 Building graph...");
+  let removed = false;
   try {
     const buf = await renderHoldersGraph(hit.ca);
     if (!buf) {
       await ctx.api.editMessageText(ctx.chat.id, msg.message_id, "No holder data.");
       return;
     }
-    await ctx.api.deleteMessage(ctx.chat.id, msg.message_id).catch(() => {});
+    try {
+      await ctx.api.deleteMessage(ctx.chat.id, msg.message_id);
+      removed = true;
+    } catch (_) {}
     await ctx.replyWithPhoto(new InputFile(buf, "holders.png"), {
-      caption: "📊 Top holders graph · " + short(hit.ca),
+      caption: "📊 Top holders · " + short(hit.ca),
     });
   } catch (e) {
-    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, "Error: " + (e.message || "fail"));
+    const err = "Error: " + (e.message || "fail");
+    if (removed) await ctx.reply(err);
+    else await ctx.api.editMessageText(ctx.chat.id, msg.message_id, err).catch(() => ctx.reply(err));
   }
 });
 
