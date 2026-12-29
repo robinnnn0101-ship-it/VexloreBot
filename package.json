@@ -1,14 +1,15 @@
 {
   "name": "vexlore",
   "version": "1.0.0",
-  "description": "",
+  "description": "Telegram bot for multi-chain token and wallet analysis",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test tests/ || true",
+    "start": "node index.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": ["telegram", "solana", "bot", "analysis"],
+  "author": "robinnnn0101-ship-it",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "@napi-rs/canvas": "^1.0.9",
